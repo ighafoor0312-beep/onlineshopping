@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { describeIssue } from "@/lib/cart";
+import { checkCart } from "@/lib/client-api";
 import { formatPrice, getProduct } from "@/lib/catalog";
 import { useStore } from "@/lib/store";
 import { CloseIcon, MinusIcon, PlusIcon } from "./Icons";
@@ -18,12 +19,11 @@ export function BagDrawer() {
     if (!bagOpen || !bagRef.current.length) return;
     const sent = bagRef.current;
     const ctrl = new AbortController();
-    fetch("/api/cart/validate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lines: sent }), signal: ctrl.signal })
-      .then((r) => (r.ok ? r.json() : null))
+    checkCart(sent, ctrl.signal)
       .then((res) => {
         if (!res || bagRef.current !== sent) return; // bag changed meanwhile; next open re-checks
         replaceBag(
-          res.lines.map((l: { productId: string; size: string; qty: number }) => ({ productId: l.productId, size: l.size, qty: l.qty })),
+          res.lines.map((l) => ({ productId: l.productId, size: l.size, qty: l.qty })),
           res.issues.map(describeIssue),
         );
       })

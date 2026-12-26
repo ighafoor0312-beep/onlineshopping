@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { CheckIcon, HeartIcon, SparkIcon, SwapIcon } from "@/components/Icons";
 import { ProductArt } from "@/components/ProductArt";
 import { formatPrice, getProduct, slotOf, type Product, type Slot } from "@/lib/catalog";
+import { withBasePath } from "@/lib/client-api";
 import { alternativesFor, buildOutfits, sanitizeOutfitIds } from "@/lib/outfits";
 import { isOutfitSaved, useStore } from "@/lib/store";
 
@@ -78,7 +79,7 @@ export function OutfitBuilder({ anchorId }: { anchorId: string }) {
   };
 
   const share = async () => {
-    const url = `${location.origin}/outfit/${anchorId}?items=${ids.join(",")}`;
+    const url = `${location.origin}${withBasePath(`/outfit/${anchorId}/`)}?items=${ids.join(",")}`;
     try {
       if (navigator.share) await navigator.share({ title: "An outfit I put together", url });
       else { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000); }

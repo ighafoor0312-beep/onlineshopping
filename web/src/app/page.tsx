@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Link from "next/link";
 import { ForYou } from "@/components/ForYou";
 import { ArrowIcon, SparkIcon } from "@/components/Icons";
@@ -69,7 +70,7 @@ export default function Home() {
             <h2 className="mt-3 font-display text-3xl font-semibold leading-tight">Tell the stylist where you&rsquo;re going.</h2>
             <p className="mt-3 text-sm leading-relaxed text-muted">You get three complete outfits made from real, in-stock pieces, priced in full. Swap any item, ask for something cheaper, or save the look.</p>
           </div>
-          <form action="/stylist" className="md:col-span-7">
+          <Form action="/stylist" className="md:col-span-7">
             <label htmlFor="q" className="sr-only">Ask the stylist</label>
             <div className="flex items-center gap-2 rounded-full border border-line bg-bg p-1.5 pl-5 focus-within:border-ink/40">
               <SparkIcon width={18} height={18} className="shrink-0 text-olive" />
@@ -83,7 +84,7 @@ export default function Home() {
                 </Link>
               ))}
             </div>
-          </form>
+          </Form>
         </div>
       </section>
 

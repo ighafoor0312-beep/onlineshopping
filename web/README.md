@@ -26,6 +26,14 @@ npm run typecheck && npm run lint
 
 CI (`.github/workflows/ci.yml`) runs lint, typecheck, tests and build on every push and PR.
 
+## Live demo (GitHub Pages)
+
+https://ighafoor0312-beep.github.io/onlineshopping/ is rebuilt by `.github/workflows/pages.yml`
+on every push to `main`. That build is a static export (`GITHUB_PAGES=true`): there is no
+server, so the API routes are left out and the same stylist and cart logic runs in the
+browser via `src/lib/client-api.ts`. One-time setup: repo **Settings → Pages → Source:
+GitHub Actions**.
+
 ## How the stylist stays grounded
 
 ```

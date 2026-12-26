@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SendIcon, SparkIcon } from "@/components/Icons";
 import { OutfitCard } from "@/components/OutfitCard";
+import { askStylist } from "@/lib/client-api";
 import { useStore } from "@/lib/store";
 import { isEmpty, summarise } from "@/lib/style-dna";
 import type { StylistOutfit, StylistTurn } from "@/lib/stylist";
@@ -61,20 +62,14 @@ export function StylistChat() {
       setMsgs((m) => [...m, { id: crypto.randomUUID(), role: "user", text: message }]);
       setBusy(true);
       try {
-        const res = await fetch("/api/stylist", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            message,
-            profile,
-            city: city || undefined,
-            previous: lastTurn?.outfits.length
-              ? { request: lastTurn.request, outfits: lastTurn.outfits.map((o) => ({ name: o.name, productIds: o.items.map((i) => i.productId) })) }
-              : null,
-          }),
+        const turn = await askStylist({
+          message,
+          profile,
+          city: city || undefined,
+          previous: lastTurn?.outfits.length
+            ? { request: lastTurn.request, outfits: lastTurn.outfits.map((o) => ({ name: o.name, productIds: o.items.map((i) => i.productId) })) }
+            : null,
         });
-        if (!res.ok) throw new Error(String(res.status));
-        const turn: StylistTurn = await res.json();
         setMsgs((m) => [...m, { id: crypto.randomUUID(), role: "stylist", turn }]);
       } catch {
         setMsgs((m) => [...m, { id: crypto.randomUUID(), role: "error", text: "Something went wrong reaching the stylist. Please try again." }]);
