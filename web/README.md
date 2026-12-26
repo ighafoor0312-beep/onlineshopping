@@ -59,9 +59,40 @@ opens and whenever it loads from storage. Outfit links (`?items=`) go through
 `sanitizeOutfitIds`: no unknown, sold-out or duplicate items, one per slot, no dress with a
 top or bottom. Stock *reservation* still needs the database and must happen at checkout.
 
-No LLM is wired in yet. A language model can later handle parsing and phrasing in
-`stylistTurn`, but its output must still go through `buildOutfits` and `priceOutfit`, so it
-can never invent products, prices, sizes or stock.
+### Claude in the stylist (optional, server only)
+
+With credentials configured, `POST /api/stylist` runs a hybrid pipeline
+(`src/lib/stylist-llm.ts`, model `claude-opus-5-6`):
+
+1. **Claude reads the message** into a structured `ParsedIntent` (occasion, styles,
+   colours, budget, city, owned item, named product, follow-up modifiers) using structured
+   outputs. It sees the previous turn for context and the catalogue's IDs and titles.
+2. **The engine chooses the outfits.** `stylistTurn` → `buildOutfits` → `priceOutfit` picks
+   products from the catalogue and checks stock and prices, the same path as without Claude.
+   A product ID Claude invents is dropped, a sold-out one gets the usual "sold out" note,
+   and an absurd budget is ignored.
+3. **Claude explains the validated outfits:** the reply and one reason per item. It sees
+   only the chosen items. Text that mentions a price, or an item that isn't in the outfit,
+   is thrown away and the rule-written text stays.
+
+If Claude is unavailable (no credentials, an error, a timeout, a refusal or output that
+doesn't match the schema), each step falls back to the built-in rules and the shopper still
+gets an answer. The response's `parsedBy` and `writtenBy` fields say which one ran. The
+GitHub Pages build has no server, so it always uses the rules; the SDK never reaches the
+browser.
+
+Credentials and switches (server env, see `.env.example`):
+
+```bash
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+STYLIST_LLM=on            # needed with `ant auth login`; on automatically when ANTHROPIC_API_KEY is set; "off" disables
+STYLIST_LLM_EXPLAIN=off   # optional: Claude reads messages but the rules write the reply
+```
+
+Each stylist message makes two Claude requests at low effort, run one after the other, so
+replies take a few seconds longer than with the rules alone. `claude-opus-5-6` requires
+30-day data retention on the Anthropic org. Requests opt into server-side refusal fallback
+(`fallbacks: "default"`).
 
 ## Prototype shortcuts (replace before launch)
 

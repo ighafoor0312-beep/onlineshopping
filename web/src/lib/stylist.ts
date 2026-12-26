@@ -31,6 +31,10 @@ export interface StylistTurn {
   notes: string[];
   outfits: StylistOutfit[];
   request: OutfitRequest;
+  /** Who read the message: Claude, or the built-in rules (offline, or when Claude is unavailable). */
+  parsedBy: "claude" | "rules";
+  /** Who wrote the reply and item reasons. The outfits themselves always come from the engine. */
+  writtenBy: "claude" | "rules";
 }
 
 export interface StylistInput {
@@ -40,8 +44,34 @@ export interface StylistInput {
   previous?: { request: OutfitRequest; outfits: { productIds: string[]; name?: string }[] } | null;
 }
 
-// ——— Parsing (deterministic; an LLM can replace or assist this step later,
-// but its output must still pass through buildOutfits + validate below)
+// ——— Parsing
+// A message becomes a ParsedIntent. The rules below always work (and are all the static
+// GitHub Pages build has); on the server, Claude can produce the same shape instead
+// (see stylist-llm.ts). Either way the intent only steers buildOutfits: products,
+// prices and stock always come from the catalogue and are validated in toWire.
+
+export type Weather = "cold" | "mild" | "warm";
+
+export interface ParsedIntent {
+  occasion?: Occasion;
+  styles: Style[];
+  colours: ColourFamily[];
+  fits: Fit[];
+  budgetCents?: number;
+  weather?: Weather;
+  city?: string;
+  day: "today" | "tomorrow";
+  owned?: OwnedItem;
+  /** A catalogue product the shopper named. Must be a real ID; unknown IDs are ignored. */
+  productId?: string;
+  swapSlot?: Slot;
+  another: boolean;
+  casualer: boolean;
+  dressier: boolean;
+  cheaper: boolean;
+  newColours: boolean;
+  startOver: boolean;
+}
 
 const OCCASION_WORDS: [Occasion, RegExp][] = [
   ["university", /\b(uni|university|class(es)?|campus|lecture|school|college|study)\b/],
@@ -120,27 +150,56 @@ function mentionedProduct(t: string): Product | undefined {
   return best;
 }
 
+/** Rule-based parser: deterministic, offline, used whenever Claude isn't available. */
+export function parseMessage(message: string): ParsedIntent {
+  const raw = message.slice(0, 500);
+  const t = raw.toLowerCase();
+  const swapMatch = t.match(/\b(change|swap|replace|different|switch)\b(?: the| my)?\s+(\w+)/);
+  const fits: Fit[] = [];
+  if (/\b(relaxed|loose|comfortable|comfy)\b/.test(t)) fits.push("relaxed");
+  if (/\boversized\b/.test(t)) fits.push("oversized");
+  if (/\btailored\b/.test(t)) fits.push("tailored");
+  const weather: Weather | undefined =
+    /\b(cold|chilly|freezing|snow(y|ing)?|winter|minus)\b/.test(t) ? "cold"
+    : /\b(hot|warm|summer|heat|sunny)\b/.test(t) ? "warm"
+    : /\b(cool|spring|autumn|fall|rain(y)?)\b/.test(t) ? "mild"
+    : undefined;
+  return {
+    occasion: first(OCCASION_WORDS, t),
+    styles: all(STYLE_WORDS, t),
+    colours: all(COLOUR_WORDS, t.replace(/\b(different|other|new) colou?rs?\b/, "")),
+    fits,
+    budgetCents: parseBudget(t),
+    weather,
+    city: parseCity(raw),
+    day: /\btomorrow\b/.test(t) ? "tomorrow" : "today",
+    owned: parseOwned(t),
+    productId: mentionedProduct(t)?.id,
+    swapSlot: swapMatch ? first(SLOT_WORDS, swapMatch[2]) : undefined,
+    another: /\b(another|other options?|something else|show (me )?more|different (combination|outfit|look)s?)\b/.test(t),
+    casualer: /\b(more casual|less formal|dress (it )?down|more relaxed)\b/.test(t),
+    dressier: /\b(dressier|more formal|more polished|dress (it )?up|more elegant|fancier)\b/.test(t),
+    cheaper: /\b(cheaper|less expensive|lower price|more affordable|budget[- ]friendly|save money)\b/.test(t),
+    newColours: /\b(different|other|new) colou?rs?\b/.test(t),
+    startOver: /\b(start (over|again|fresh)|from scratch|new (request|conversation)|forget (that|this|the last))\b/.test(t),
+  };
+}
+
 const PIECE_CAP: Record<string, number | undefined> = { "under-50": 5000, "50-100": 10000, "100-200": 20000, any: undefined };
 
 // ——— Turn handling
 
-export async function stylistTurn(input: StylistInput): Promise<StylistTurn> {
-  const raw = input.message.slice(0, 500);
-  const t = raw.toLowerCase();
+export async function stylistTurn(input: StylistInput, opts: { intent?: ParsedIntent | null } = {}): Promise<StylistTurn> {
+  const parsedBy = opts.intent ? "claude" : "rules";
+  const intent = opts.intent ?? parseMessage(input.message);
   const notes: string[] = [];
   const prev = input.previous;
   const prevIds = prev?.outfits.flatMap((o) => o.productIds) ?? [];
 
-  const wantsAnother = /\b(another|other options?|something else|show (me )?more|different (combination|outfit|look)s?)\b/.test(t);
-  const casualer = /\b(more casual|less formal|dress (it )?down|more relaxed)\b/.test(t);
-  const dressier = /\b(dressier|more formal|more polished|dress (it )?up|more elegant|fancier)\b/.test(t);
-  const cheaper = /\b(cheaper|less expensive|lower price|more affordable|budget[- ]friendly|save money)\b/.test(t);
-  const newColours = /\b(different|other|new) colou?rs?\b/.test(t);
-  const swapMatch = t.match(/\b(change|swap|replace|different|switch)\b(?: the| my)?\s+(\w+)/);
-  const swapSlot = swapMatch ? first(SLOT_WORDS, swapMatch[2]) : undefined;
-
-  const occasion = first(OCCASION_WORDS, t);
-  const startOver = /\b(start (over|again|fresh)|from scratch|new (request|conversation)|forget (that|this|the last))\b/.test(t);
+  const { occasion, startOver, cheaper, casualer, dressier, owned } = intent;
+  const wantsAnother = intent.another;
+  const newColours = intent.newColours;
+  const swapSlot = intent.swapSlot;
   // Any follow-up builds on the previous request and changes only what this message
   // specifies ("for dinner instead" keeps budget, colours, fit, weather, owned item).
   const followUp = !!prev && !startOver;
@@ -166,18 +225,10 @@ export async function stylistTurn(input: StylistInput): Promise<StylistTurn> {
 
   const req: OutfitRequest = { ...base };
   if (occasion) req.occasion = occasion;
-  const styles = all(STYLE_WORDS, t);
-  if (styles.length) req.styles = [...new Set([...styles, ...(req.styles ?? [])])];
-  const colours = all(COLOUR_WORDS, t.replace(/\b(different|other|new) colou?rs?\b/, ""));
-  if (colours.length) req.colours = colours;
-  const fits: Fit[] = [];
-  if (/\b(relaxed|loose|comfortable|comfy)\b/.test(t)) fits.push("relaxed");
-  if (/\boversized\b/.test(t)) fits.push("oversized");
-  if (/\btailored\b/.test(t)) fits.push("tailored");
-  if (fits.length) req.fits = fits;
-  const budget = parseBudget(t);
-  if (budget) req.budgetCents = budget;
-  const owned = parseOwned(t);
+  if (intent.styles.length) req.styles = [...new Set([...intent.styles, ...(req.styles ?? [])])];
+  if (intent.colours.length) req.colours = intent.colours;
+  if (intent.fits.length) req.fits = intent.fits;
+  if (intent.budgetCents) req.budgetCents = intent.budgetCents;
   if (owned) req.owned = owned;
 
   if (casualer) req.formality = Math.max(-1, (req.formality ?? 0) - 1);
@@ -194,13 +245,11 @@ export async function stylistTurn(input: StylistInput): Promise<StylistTurn> {
   }
 
   // Explicit weather words win; otherwise look up a real forecast.
-  if (/\b(cold|chilly|freezing|snow(y|ing)?|winter|minus)\b/.test(t)) req.weather = "cold";
-  else if (/\b(hot|warm|summer|heat|sunny)\b/.test(t)) req.weather = "warm";
-  else if (/\b(cool|spring|autumn|fall|rain(y)?)\b/.test(t)) req.weather = "mild";
-  const city = parseCity(raw) ?? (input.city?.trim() || undefined);
+  if (intent.weather) req.weather = intent.weather;
+  const city = intent.city ?? (input.city?.trim() || undefined);
   let forecast: Forecast | null = null;
   if (city && !req.weather) {
-    forecast = await getForecast(city, /\btomorrow\b/.test(t) ? "tomorrow" : "today");
+    forecast = await getForecast(city, intent.day);
     if (forecast) {
       req.weather = forecast.band;
       const wet = forecast.precipitation >= 2 ? " with rain or snow expected" : "";
@@ -214,7 +263,7 @@ export async function stylistTurn(input: StylistInput): Promise<StylistTurn> {
   }
 
   // A specific product: anchor it if available, otherwise say so and offer an alternative.
-  const named = !isModifier && !owned ? mentionedProduct(t) : undefined;
+  const named = !isModifier && !owned && intent.productId ? getProduct(intent.productId) : undefined;
   if (named) {
     if (inStock(named)) req.anchorId = named.id;
     else {
@@ -261,7 +310,7 @@ export async function stylistTurn(input: StylistInput): Promise<StylistTurn> {
     if (cheapest) notes.push(`The lowest-priced outfit I can make from what's in stock is ${formatPrice(cheapest)}: a top, bottom and shoes.`);
   }
 
-  return { message, notes, outfits, request: req };
+  return { message, notes, outfits, request: req, parsedBy, writtenBy: "rules" };
 }
 
 function toWire(name: string, ids: string[], req: OutfitRequest, reasons: string[], owned?: OwnedItem): StylistOutfit {
