@@ -1,14 +1,35 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { describeIssue } from "@/lib/cart";
 import { formatPrice, getProduct } from "@/lib/catalog";
 import { useStore } from "@/lib/store";
 import { CloseIcon, MinusIcon, PlusIcon } from "./Icons";
 import { ProductArt } from "./ProductArt";
 
 export function BagDrawer() {
-  const { bag, bagOpen, setBagOpen, setQty } = useStore();
+  const { bag, bagOpen, setBagOpen, setQty, bagNotices, replaceBag } = useStore();
+  const bagRef = useRef(bag);
+  useEffect(() => { bagRef.current = bag; }, [bag]);
+
+  // Each time the bag opens, the server re-checks it against the catalogue (stock, sizes, prices).
+  useEffect(() => {
+    if (!bagOpen || !bagRef.current.length) return;
+    const sent = bagRef.current;
+    const ctrl = new AbortController();
+    fetch("/api/cart/validate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lines: sent }), signal: ctrl.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((res) => {
+        if (!res || bagRef.current !== sent) return; // bag changed meanwhile; next open re-checks
+        replaceBag(
+          res.lines.map((l: { productId: string; size: string; qty: number }) => ({ productId: l.productId, size: l.size, qty: l.qty })),
+          res.issues.map(describeIssue),
+        );
+      })
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, [bagOpen, replaceBag]);
   const lines = bag.flatMap((l) => {
     const p = getProduct(l.productId);
     return p ? [{ ...l, p }] : [];
@@ -34,6 +55,11 @@ export function BagDrawer() {
           <h2 className="font-display text-base font-semibold">Your bag</h2>
           <button onClick={() => setBagOpen(false)} aria-label="Close bag" className="p-1 text-muted hover:text-ink"><CloseIcon /></button>
         </div>
+        {bagNotices.length ? (
+          <ul className="space-y-1 border-b border-line bg-soft px-6 py-3 text-xs text-muted" role="status">
+            {bagNotices.map((n) => <li key={n}>{n}</li>)}
+          </ul>
+        ) : null}
         {lines.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-4 px-8 text-center">
             <p className="font-serif text-2xl italic">Your bag is empty.</p>

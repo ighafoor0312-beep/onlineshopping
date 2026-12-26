@@ -5,8 +5,8 @@ import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { CheckIcon, HeartIcon, SparkIcon, SwapIcon } from "@/components/Icons";
 import { ProductArt } from "@/components/ProductArt";
-import { formatPrice, getProduct, inStock, slotOf, type Product, type Slot } from "@/lib/catalog";
-import { alternativesFor, buildOutfits } from "@/lib/outfits";
+import { formatPrice, getProduct, slotOf, type Product, type Slot } from "@/lib/catalog";
+import { alternativesFor, buildOutfits, sanitizeOutfitIds } from "@/lib/outfits";
 import { isOutfitSaved, useStore } from "@/lib/store";
 
 const SLOT_ORDER: Slot[] = ["dress", "top", "bottom", "layer", "shoes", "bag", "accessory"];
@@ -15,10 +15,11 @@ const APPAREL = ["XS", "S", "M", "L", "XL"];
 const SHOES = ["6", "7", "8", "9", "10"];
 
 function initialItems(anchorId: string, itemsParam: string | null): string[] {
-  const fromUrl = (itemsParam ?? "").split(",").filter((id) => { const p = getProduct(id); return p && inStock(p); });
-  if (fromUrl.length) return fromUrl.includes(anchorId) || !inStock(getProduct(anchorId)!) ? fromUrl : [anchorId, ...fromUrl];
+  // URL items are untrusted: dedupe, drop unknown/sold-out, one per slot, anchor wins conflicts.
+  const fromUrl = sanitizeOutfitIds((itemsParam ?? "").split(",").slice(0, 12), anchorId);
+  if (fromUrl.length > 1) return fromUrl;
   const built = buildOutfits({ anchorId }, 1)[0];
-  return built ? built.items.map((i) => i.productId) : [anchorId];
+  return built ? built.items.map((i) => i.productId) : sanitizeOutfitIds([anchorId]);
 }
 
 export function OutfitBuilder({ anchorId }: { anchorId: string }) {
@@ -30,6 +31,7 @@ export function OutfitBuilder({ anchorId }: { anchorId: string }) {
   const [replacing, setReplacing] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [missing, setMissing] = useState(false);
+  const [addNotes, setAddNotes] = useState<string[]>([]);
   const anchor = getProduct(anchorId)!;
 
   const items = useMemo(
@@ -70,8 +72,9 @@ export function OutfitBuilder({ anchorId }: { anchorId: string }) {
   const addSelected = () => {
     const lacking = chosen.filter((p) => !sizeFor(p));
     if (lacking.length) { setMissing(true); return; }
-    for (const p of chosen) addToBag(p.id, sizeFor(p)!);
-    setBagOpen(true);
+    const notes = chosen.map((p) => addToBag(p.id, sizeFor(p)!).message).filter((m): m is string => !!m);
+    setAddNotes(notes);
+    if (notes.length < chosen.length) setBagOpen(true);
   };
 
   const share = async () => {
@@ -223,6 +226,7 @@ export function OutfitBuilder({ anchorId }: { anchorId: string }) {
               <p className="mt-1 text-right text-xs text-muted">Selected: {formatPrice(chosenTotal)} ({chosen.length} of {items.length})</p>
             ) : null}
             {missing ? <p className="mt-3 text-xs text-red-700 dark:text-red-300">Choose a size for each selected piece first.</p> : null}
+            {addNotes.map((n) => <p key={n} className="mt-2 text-xs text-muted">{n}</p>)}
             <button onClick={addSelected} disabled={!chosen.length} className="mt-5 w-full rounded-full bg-ink py-3.5 text-sm text-bg disabled:opacity-40">
               Add {chosen.length === items.length ? "outfit" : `${chosen.length} selected`} to bag
             </button>

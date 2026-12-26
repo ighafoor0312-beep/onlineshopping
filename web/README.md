@@ -20,7 +20,11 @@ Also: `/shop` (filters, search, sort; shopping without AI) and `/saved` (saved o
 npm install
 npm run dev        # http://localhost:3000
 npm run build && npm start
+npm test           # Vitest: outfit engine, stylist conversations, cart validation
+npm run typecheck && npm run lint
 ```
+
+CI (`.github/workflows/ci.yml`) runs lint, typecheck, tests and build on every push and PR.
 
 ## How the stylist stays grounded
 
@@ -35,6 +39,17 @@ message ─► parse (src/lib/stylist.ts)          occasion, budget, weather, co
         ─► priceOutfit / toWire                 drops unknown or sold-out IDs; totals from catalogue
         ─► POST /api/stylist response           { message, notes, outfits[], request }
 ```
+
+**Follow-ups keep context.** Every message after the first builds on the previous request
+and changes only what it mentions: "for dinner instead" keeps the budget, colours, fit,
+weather and owned item. "Start over" begins fresh from the Style DNA profile.
+
+**Cart validation.** `src/lib/cart.ts` checks every bag line against the catalogue: the size
+exists, that size is in stock, quantity is clamped, and prices come from the catalogue.
+`POST /api/cart/validate` is the server-side check; the bag re-validates with it each time it
+opens and whenever it loads from storage. Outfit links (`?items=`) go through
+`sanitizeOutfitIds`: no unknown, sold-out or duplicate items, one per slot, no dress with a
+top or bottom. Stock *reservation* still needs the database and must happen at checkout.
 
 No LLM is wired in yet. A language model can later handle parsing and phrasing in
 `stylistTurn`, but its output must still go through `buildOutfits` and `priceOutfit`, so it

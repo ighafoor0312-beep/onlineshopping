@@ -9,9 +9,9 @@ import { BagIcon, HeartIcon, SearchIcon, SparkIcon, UserIcon } from "./Icons";
 const NAV = [
   { href: "/", label: "Home" },
   { href: "/shop", label: "Shop" },
-  { href: "/shop?collection=afghan-heritage", label: "Collections", match: "/collections" },
+  { href: "/collections", label: "Collections" },
   { href: "/stylist", label: "My Style", icon: true },
-  { href: "/#about", label: "About", match: "/about" },
+  { href: "/#about", label: "About", match: "/#about" },
 ];
 
 export function Header() {
@@ -39,7 +39,7 @@ export function Header() {
             <HeartIcon />
             {wishlist.length ? <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-olive" /> : null}
           </Link>
-          <Link href="/style-dna" aria-label="Account and Style DNA" className="hidden rounded-full p-2 text-muted hover:text-ink sm:block"><UserIcon /></Link>
+          <Link href="/style-dna" aria-label="Your Style DNA profile" title="Style DNA profile" className="hidden rounded-full p-2 text-muted hover:text-ink sm:block"><UserIcon /></Link>
           <button onClick={() => setBagOpen(true)} aria-label={`Shopping bag, ${count} items`} className="relative rounded-full p-2 text-muted hover:text-ink">
             <BagIcon />
             {count ? <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-ink px-1 text-[10px] font-medium text-bg">{count}</span> : null}

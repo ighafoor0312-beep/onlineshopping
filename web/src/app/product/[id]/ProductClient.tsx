@@ -41,14 +41,16 @@ export function BuyBox({ product }: { product: Product }) {
   const [size, setSize] = useState<string | null>(single ? sizes[0][0] : null);
   const [warn, setWarn] = useState(false);
   const [pop, setPop] = useState(0);
+  const [note, setNote] = useState<string | null>(null);
   const wished = wishlist.includes(product.id);
   const available = inStock(product);
   const stockLeft = size ? product.stock[size] - (bag.find((l) => l.productId === product.id && l.size === size)?.qty ?? 0) : 0;
 
   const add = () => {
     if (!size) { setWarn(true); return; }
-    addToBag(product.id, size);
-    setBagOpen(true);
+    const { added, message } = addToBag(product.id, size);
+    setNote(message ?? null);
+    if (added) setBagOpen(true);
   };
 
   return (
@@ -99,6 +101,7 @@ export function BuyBox({ product }: { product: Product }) {
           <HeartIcon key={pop} filled={wished} className={pop ? "animate-pop" : ""} />
         </button>
       </div>
+      {note ? <p className="mt-3 text-xs text-muted" role="status">{note}</p> : null}
       {!available ? <p className="mt-3 text-xs text-muted">Save it to your wishlist. We&rsquo;ll show it here again when it&rsquo;s back in stock.</p> : null}
     </div>
   );

@@ -13,9 +13,9 @@ export function SavedView() {
 
   return (
     <div className="mx-auto max-w-7xl px-5 py-10 md:px-8">
-      <p className="text-xs uppercase tracking-[0.2em] text-olive">Your wardrobe</p>
+      <p className="text-xs uppercase tracking-[0.2em] text-olive">Your saved items</p>
       <h1 className="mt-2 font-serif text-5xl">Saved</h1>
-      <p className="mt-2 max-w-lg text-sm text-muted">Outfits and pieces you&rsquo;ve saved. You&rsquo;ll be able to add clothes you already own here soon, so the stylist can work with them.</p>
+      <p className="mt-2 max-w-lg text-sm text-muted">Outfits and pieces you&rsquo;ve saved. A digital wardrobe for clothes you already own is planned; for now, tell the stylist what you own in the chat.</p>
 
       <section className="mt-12">
         <h2 className="font-display text-xl font-semibold">Outfits <span className="text-muted">({outfits.length})</span></h2>

@@ -140,12 +140,23 @@ export async function stylistTurn(input: StylistInput): Promise<StylistTurn> {
   const swapSlot = swapMatch ? first(SLOT_WORDS, swapMatch[2]) : undefined;
 
   const occasion = first(OCCASION_WORDS, t);
-  const isRefinement = !!prev && !occasion && (wantsAnother || casualer || dressier || cheaper || newColours || !!swapSlot);
+  const startOver = /\b(start (over|again|fresh)|from scratch|new (request|conversation)|forget (that|this|the last))\b/.test(t);
+  // Any follow-up builds on the previous request and changes only what this message
+  // specifies ("for dinner instead" keeps budget, colours, fit, weather, owned item).
+  const followUp = !!prev && !startOver;
+  const occasionChanged = followUp && !!occasion && occasion !== prev!.request.occasion;
+  const isModifier = wantsAnother || casualer || dressier || cheaper || newColours || !!swapSlot;
 
-  // Start from the previous request when refining, otherwise from the profile.
   const profile = input.profile;
-  const base: OutfitRequest = isRefinement
-    ? { ...prev!.request, avoidIds: undefined, avoidFamilies: undefined, anchorId: undefined }
+  const base: OutfitRequest = followUp
+    ? {
+        ...prev!.request,
+        avoidIds: undefined,
+        avoidFamilies: undefined,
+        anchorId: undefined,
+        // A new occasion resets "more casual / dressier" nudges made for the old one.
+        formality: occasionChanged ? undefined : prev!.request.formality,
+      }
     : {
         styles: profile?.styles,
         colours: profile ? colourFamilies(profile) : undefined,
@@ -188,7 +199,7 @@ export async function stylistTurn(input: StylistInput): Promise<StylistTurn> {
   else if (/\b(cool|spring|autumn|fall|rain(y)?)\b/.test(t)) req.weather = "mild";
   const city = parseCity(raw) ?? (input.city?.trim() || undefined);
   let forecast: Forecast | null = null;
-  if (city && !req.weather && !isRefinement) {
+  if (city && !req.weather) {
     forecast = await getForecast(city, /\btomorrow\b/.test(t) ? "tomorrow" : "today");
     if (forecast) {
       req.weather = forecast.band;
@@ -203,7 +214,7 @@ export async function stylistTurn(input: StylistInput): Promise<StylistTurn> {
   }
 
   // A specific product: anchor it if available, otherwise say so and offer an alternative.
-  const named = !isRefinement && !owned ? mentionedProduct(t) : undefined;
+  const named = !isModifier && !owned ? mentionedProduct(t) : undefined;
   if (named) {
     if (inStock(named)) req.anchorId = named.id;
     else {
@@ -218,15 +229,17 @@ export async function stylistTurn(input: StylistInput): Promise<StylistTurn> {
 
   // ——— Generate
   let outfits: StylistOutfit[];
-  if (swapSlot && prev && isRefinement && !wantsAnother) {
-    outfits = prev.outfits.map((o, i) => {
+  const swapOnly = followUp && !!swapSlot && !wantsAnother && !occasionChanged && !named;
+  if (swapOnly) {
+    const prevOutfits = prev!.outfits;
+    outfits = prevOutfits.map((o, i) => {
       const current = o.productIds.find((id) => { const p = getProduct(id); return p && slotOf(p) === swapSlot; });
       const alt = current ? alternativesFor(o.productIds, swapSlot, { ...req, avoidIds: prevIds })[i % 3] ?? alternativesFor(o.productIds, swapSlot, req)[0] : undefined;
       const ids = current && alt ? o.productIds.map((id) => (id === current ? alt.id : id)) : o.productIds;
       const reasons = explainItems(ids, req).map((r, k) => (ids[k] === alt?.id ? `New pick: ${r.charAt(0).toLowerCase()}${r.slice(1)}` : r));
-      return toWire(o.name || `Outfit ${i + 1}`, ids, req, reasons, prev.request.owned);
+      return toWire(o.name || `Outfit ${i + 1}`, ids, req, reasons, req.owned);
     });
-    if (!outfits.some((o, i) => o.items.some((it) => !prev.outfits[i].productIds.includes(it.productId)))) {
+    if (!outfits.some((o, i) => o.items.some((it) => !prevOutfits[i].productIds.includes(it.productId)))) {
       notes.push(`None of these outfits has a ${swapSlot} to swap.`);
     }
   } else {
@@ -238,7 +251,10 @@ export async function stylistTurn(input: StylistInput): Promise<StylistTurn> {
   }
 
   // ——— Compose the reply from validated data only
-  const message = compose(req, outfits, { swapSlot: isRefinement ? swapSlot : undefined, cheaper, casualer, dressier, wantsAnother, newColours });
+  const message = compose(req, outfits, {
+    swapSlot: swapOnly ? swapSlot : undefined, cheaper, casualer, dressier, wantsAnother, newColours,
+    keptContext: occasionChanged,
+  });
 
   if (!outfits.length && req.budgetCents) {
     const cheapest = cheapestEssentials();
@@ -275,7 +291,7 @@ const OCC_PHRASE: Record<Occasion, string> = {
 function compose(
   req: OutfitRequest,
   outfits: StylistOutfit[],
-  f: { swapSlot?: Slot; cheaper: boolean; casualer: boolean; dressier: boolean; wantsAnother: boolean; newColours: boolean },
+  f: { swapSlot?: Slot; cheaper: boolean; casualer: boolean; dressier: boolean; wantsAnother: boolean; newColours: boolean; keptContext: boolean },
 ) {
   const budget = req.budgetCents ? ` under ${formatPrice(req.budgetCents)}` : "";
   if (!outfits.length) {
@@ -291,6 +307,7 @@ function compose(
     : f.dressier ? `Here are ${n} that are a little more polished.`
     : f.newColours ? `Here are ${n} in a different palette.`
     : f.wantsAnother ? `Here are ${n} with different pieces.`
+    : f.keptContext ? `Here are ${n} for ${OCC_PHRASE[req.occasion ?? "everyday"]}${budget}, keeping your earlier preferences.`
     : `Here are ${n} for ${OCC_PHRASE[req.occasion ?? "everyday"]}${budget}.`;
   const owned = req.owned ? ` Each one works with ${req.owned.label.toLowerCase().replace(/^your/, "your")}.` : "";
   return lead + owned;

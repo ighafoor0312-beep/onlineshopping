@@ -244,6 +244,29 @@ export function buildOutfits(req: OutfitRequest, count = 3): Outfit[] {
   });
 }
 
+/**
+ * Clean an untrusted list of product IDs (e.g. from a shared URL) into a valid outfit:
+ * known and in stock, no duplicates, one item per slot, and never a dress together with a
+ * top or bottom. The anchor wins conflicts; otherwise the first item seen wins.
+ */
+export function sanitizeOutfitIds(ids: string[], anchorId?: string): string[] {
+  const anchor = anchorId ? getProduct(anchorId) : undefined;
+  const ordered = [...(anchor && inStock(anchor) ? [anchor.id] : []), ...ids];
+  const out: Product[] = [];
+  const taken = new Set<Slot>();
+  for (const id of ordered) {
+    const p = getProduct(id);
+    if (!p || !inStock(p) || out.some((q) => q.id === p.id)) continue;
+    const slot = slotOf(p);
+    if (taken.has(slot)) continue;
+    if (slot === "dress" && (taken.has("top") || taken.has("bottom"))) continue;
+    if ((slot === "top" || slot === "bottom") && taken.has("dress")) continue;
+    taken.add(slot);
+    out.push(p);
+  }
+  return out.map((p) => p.id);
+}
+
 /** Reasons for an arbitrary set of items (used after swaps). */
 export function explainItems(ids: string[], req: OutfitRequest): string[] {
   const ps = ids.map(getProduct).filter((p): p is Product => !!p);

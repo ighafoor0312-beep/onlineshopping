@@ -130,6 +130,21 @@ export default function Home() {
         </div>
       </section>
 
+      {/* ——— About */}
+      <section id="about" className="mx-auto max-w-7xl scroll-mt-24 px-5 pt-24 md:px-8">
+        <div className="grid gap-8 border-t border-line pt-12 md:grid-cols-12">
+          <div className="md:col-span-4">
+            <p className="text-xs uppercase tracking-[0.2em] text-olive">About us</p>
+            <h2 className="mt-3 font-serif text-4xl leading-tight">Fewer, better pieces, <em>worn together.</em></h2>
+          </div>
+          <div className="grid gap-8 text-sm leading-relaxed text-muted sm:grid-cols-3 md:col-span-7 md:col-start-6">
+            <div><p className="mb-2 font-medium text-ink">Outfits, not just products</p>Every piece is chosen to work with the rest of the collection, and the stylist shows you how.</div>
+            <div><p className="mb-2 font-medium text-ink">Honest details</p>Fabric, measurements, fit notes and care for every piece, so you know what you&rsquo;re buying.</div>
+            <div><p className="mb-2 font-medium text-ink">Rooted in craft</p>Alongside everyday clothing, a small Afghan Heritage collection celebrates traditional embroidery.</div>
+          </div>
+        </div>
+      </section>
+
       {/* ——— Afghan Heritage */}
       <section className="mt-24 bg-heritage text-[#F1EDE3]">
         <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-16 md:grid-cols-12 md:px-8 md:py-24">

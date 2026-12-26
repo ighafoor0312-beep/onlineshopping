@@ -14,7 +14,6 @@ export const BagIcon = (p: SVGProps<SVGSVGElement>) => <svg {...base(p)}><path d
 export const SparkIcon = (p: SVGProps<SVGSVGElement>) => <svg {...base(p)}><path d="M12 3c.6 4.2 2.8 6.4 7 7-4.2.6-6.4 2.8-7 7-.6-4.2-2.8-6.4-7-7 4.2-.6 6.4-2.8 7-7Z" /><path d="M19 16.5c.2 1.3.9 2 2.2 2.2-1.3.2-2 .9-2.2 2.2-.2-1.3-.9-2-2.2-2.2 1.3-.2 2-.9 2.2-2.2Z" /></svg>;
 export const HomeIcon = (p: SVGProps<SVGSVGElement>) => <svg {...base(p)}><path d="M4 10.5 12 4l8 6.5V20h-5v-6H9v6H4v-9.5Z" /></svg>;
 export const GridIcon = (p: SVGProps<SVGSVGElement>) => <svg {...base(p)}><rect x="4" y="4" width="6.5" height="6.5" /><rect x="13.5" y="4" width="6.5" height="6.5" /><rect x="4" y="13.5" width="6.5" height="6.5" /><rect x="13.5" y="13.5" width="6.5" height="6.5" /></svg>;
-export const HangerIcon = (p: SVGProps<SVGSVGElement>) => <svg {...base(p)}><path d="M12 8.5V8a2 2 0 1 0-2-2" /><path d="M12 8.5 3.5 15a1.5 1.5 0 0 0 .9 2.7h15.2a1.5 1.5 0 0 0 .9-2.7L12 8.5Z" /></svg>;
 export const CloseIcon = (p: SVGProps<SVGSVGElement>) => <svg {...base(p)}><path d="M6 6l12 12M18 6 6 18" /></svg>;
 export const PlusIcon = (p: SVGProps<SVGSVGElement>) => <svg {...base(p)}><path d="M12 5v14M5 12h14" /></svg>;
 export const MinusIcon = (p: SVGProps<SVGSVGElement>) => <svg {...base(p)}><path d="M5 12h14" /></svg>;

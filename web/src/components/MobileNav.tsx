@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { GridIcon, HangerIcon, HomeIcon, SparkIcon, UserIcon } from "./Icons";
+import { GridIcon, HeartIcon, HomeIcon, SparkIcon, UserIcon } from "./Icons";
 
 const ITEMS = [
   { href: "/", label: "Home", Icon: HomeIcon },
   { href: "/shop", label: "Discover", Icon: GridIcon },
   { href: "/stylist", label: "Stylist", Icon: SparkIcon, primary: true },
-  { href: "/saved", label: "Wardrobe", Icon: HangerIcon },
-  { href: "/style-dna", label: "Profile", Icon: UserIcon },
+  { href: "/saved", label: "Saved", Icon: HeartIcon },
+  { href: "/style-dna", label: "Style DNA", Icon: UserIcon },
 ];
 
 export function MobileNav() {
